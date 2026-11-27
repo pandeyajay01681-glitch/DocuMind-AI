@@ -29,25 +29,21 @@ class RAGEngine:
 
         embeddings = []
 
-        # Batch requests to reduce API overhead.
-        for start in range(0, len(texts), 32):
-            batch = texts[start:start + 32]
-            safe_batch = [t.strip() if (t and t.strip()) else " " for t in batch]
+        for idx, text in enumerate(texts):
+            # Clean null bytes / control characters common in extracted PDFs
+            cleaned = (text or "").replace("\x00", " ").strip()
+            if not cleaned:
+                cleaned = "empty"
 
             result = self.client.models.embed_content(
                 model=EMBEDDING_MODEL,
-                contents=safe_batch
+                contents=cleaned
             )
 
-            if not result.embeddings or len(result.embeddings) != len(safe_batch):
-                raise ValueError("Embedding service returned an incomplete batch.")
+            if not result.embeddings or not result.embeddings[0].values:
+                raise ValueError(f"Embedding service failed on chunk {idx + 1}.")
 
-            embeddings.extend(
-                [item.values for item in result.embeddings]
-            )
-
-        if len(embeddings) != len(texts):
-            raise ValueError("Embedding count does not match text count.")
+            embeddings.append(result.embeddings[0].values)
 
         return embeddings
 
