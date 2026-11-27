@@ -24,20 +24,23 @@ class RAGEngine:
         )
 
     def embed_texts(self, texts):
+        if not texts:
+            return []
 
         embeddings = []
 
         # Batch requests to reduce API overhead.
         for start in range(0, len(texts), 32):
             batch = texts[start:start + 32]
+            safe_batch = [t.strip() if (t and t.strip()) else " " for t in batch]
 
             result = self.client.models.embed_content(
                 model=EMBEDDING_MODEL,
-                contents=batch
+                contents=safe_batch
             )
 
-            if not result.embeddings:
-                raise ValueError("Embedding service returned no vectors.")
+            if not result.embeddings or len(result.embeddings) != len(safe_batch):
+                raise ValueError("Embedding service returned an incomplete batch.")
 
             embeddings.extend(
                 [item.values for item in result.embeddings]
