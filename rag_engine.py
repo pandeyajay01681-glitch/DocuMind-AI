@@ -237,4 +237,3 @@ Write a meaningful, structured answer.
 
         return answer, sources
 
-    )
